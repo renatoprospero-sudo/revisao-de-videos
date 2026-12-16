@@ -1,0 +1,31 @@
+[
+ {
+  "id": "festa-v2",
+  "titulo": "Festa de Natal · v2",
+  "arquivo": "festa-v2.mp4",
+  "final": "C:/Projetos/Festa de Natal/Versão final/Festa de Natal - v2.mp4",
+  "takes": [
+   {"t": 0.0, "nome": "drone abre na praça"},
+   {"t": 4.2, "nome": "crianças chegando"},
+   {"t": 9.8, "nome": "fogos no final"}
+  ],
+  "mudancas": [
+   {"t": 4.2, "pedido": "Trocar take: a câmera ainda estava enquadrando.", "feito": "Entrou o take das crianças chegando, a partir do ponto em que a câmera para."}
+  ]
+ },
+ {
+  "id": "show-v1",
+  "titulo": "Show completo · v1",
+  "arquivo": "show-v1/indice.json",
+  "continuo": {
+   "mime": "video/mp4; codecs=\"avc1.64001f, mp4a.40.2\"",
+   "duracao": 360.0,
+   "init": "/_blob/URL-DO-INIT",
+   "pedacos": [
+    {"url": "/_blob/URL-DO-PEDACO-1", "t0": 0.0, "t1": 180.0},
+    {"url": "/_blob/URL-DO-PEDACO-2", "t0": 180.0, "t1": 360.0}
+   ]
+  },
+  "youtube": "https://www.youtube.com/watch?v=EXEMPLO"
+ }
+]

@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisão de vídeos</title>
+<meta name="claude:search" content="Mesa de revisão e aprovação de vídeos, parecida com Frame.io. A pessoa pausa o vídeo, marca o que mudar naquele segundo com botões rápidos ou texto, deixa comentários gerais e envia as alterações ao Claude ou aprova a versão. Uma barra para arrastar roda o vídeo junto com o dedo, com ajuste fino quadro a quadro. Mostra o take atual, a linha do tempo com marcas e a lista do que mudou em cada versão.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sala de edição, objetiva, sem enfeite: o vídeo manda.
+   IDEA: a mesa de revisão do montador: tela, régua de tempo com marcas, fichas de nota.
+   PICTURE: o próprio player vertical, grande, com a régua de marcadores logo abaixo.
+   COLOUR and TYPE: grafite de ilha de edição, papel claro de dia, marcador coral; Manrope.
+   LAYOUT: celular: vídeo, régua, nota, lista. Tela larga: vídeo à esquerda, notas à direita. */
+:root{color-scheme:light dark;
+--bg:light-dark(#efeeea,#121317);--panel:light-dark(#ffffff,#1c1e24);--ink:light-dark(#17181c,#ecebe7);
+--mute:light-dark(#62646b,#9a9ca4);--line:light-dark(#dcdad3,#2c2f37);--mk:#ff5a36;--ok:#1f9d63;--warn:#d98a00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:14px max(4vw,14px) 6px}
+h1{font-size:22px;line-height:1.1;margin:0;font-weight:800}
+select,button,textarea{font:inherit;color:inherit}
+select{font-size:16px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);max-width:100%}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:8px max(4vw,14px) 40px;max-width:1240px;margin:0 auto}
+@media(min-width:900px){.wrap{grid-template-columns:minmax(0,430px) minmax(0,1fr);align-items:start}.stage{position:sticky;top:12px}}
+.stage{display:flex;flex-direction:column;gap:10px}
+video{display:block;width:100%;max-height:68vh;aspect-ratio:9/16;object-fit:contain;background:#000;border-radius:14px}
+.rule{position:relative;height:56px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:8px;background:var(--panel);border:1px solid var(--line);cursor:ew-resize;touch-action:pan-y}
+.rule .prog{position:absolute;inset:0 auto 0 0;background:light-dark(#e4e2db,#262931);border-radius:8px 0 0 8px;pointer-events:none}
+.rule .pin{position:absolute;top:3px;bottom:3px;width:4px;margin-left:-2px;border-radius:2px;background:var(--mk);pointer-events:none}
+.rule .pin.bom{background:var(--ok)}.rule .pin.done{background:var(--mute);opacity:.6}
+.rule .cab{position:absolute;top:-5px;bottom:-5px;left:0;width:6px;margin-left:-3px;border-radius:3px;background:var(--mk);box-shadow:0 0 0 2px var(--panel);pointer-events:none;z-index:2}
+.rule .cab::after{content:"";position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:var(--mk);box-shadow:0 0 0 3px var(--panel)}
+.rule .bal{position:absolute;bottom:calc(100% + 12px);transform:translateX(-50%);padding:6px 12px;border-radius:10px;background:var(--mk);color:#fff;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none;opacity:0;z-index:3}
+.rule.pega .bal{opacity:1}
+.fino{display:flex;gap:8px;align-items:center}
+.fino button{flex:none;min-width:44px;min-height:44px;padding:0 10px;font-variant-numeric:tabular-nums}
+.jog{position:relative;flex:1;min-width:0;height:44px;border-radius:8px;border:1px solid var(--line);background-color:var(--panel);color:var(--mute);cursor:ew-resize;touch-action:pan-y;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+ background-image:linear-gradient(90deg,currentColor 2px,transparent 2px),linear-gradient(90deg,currentColor 1px,transparent 1px);background-size:40px 22px,8px 10px;background-repeat:repeat-x;background-position:50% 50%,50% 50%}
+.jog::after{content:"";position:absolute;left:50%;top:4px;bottom:4px;width:4px;margin-left:-2px;border-radius:2px;background:var(--mk)}
+.rule:focus-visible,.jog:focus-visible{outline:3px solid var(--mk);outline-offset:3px}
+.ctrl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:700;font-size:15px}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--mk);outline-offset:2px}
+button.main{background:var(--mk);border-color:var(--mk);color:#fff}
+.clock{font-variant-numeric:tabular-nums;font-weight:700;color:var(--mute);margin-left:auto;white-space:nowrap}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.note.on{border-color:var(--mk);box-shadow:0 0 0 3px color-mix(in srgb,var(--mk) 22%,transparent)}
+.at{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:700}
+.at b{font-variant-numeric:tabular-nums;color:var(--mk);font-size:20px}
+.at button{min-height:36px;padding:0 10px;font-size:14px}
+textarea{width:100%;min-height:92px;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px;padding:0 14px;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--mk);border-color:var(--mk);color:#fff}
+.chips button.bom[aria-pressed=true]{background:var(--ok);border-color:var(--ok)}
+.geral{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;cursor:pointer}
+.geral input{width:22px;height:22px;accent-color:var(--mk);flex:none}
+.take{font-weight:700;margin:0;min-height:24px;overflow-wrap:anywhere}
+.rule .corte{position:absolute;top:0;bottom:0;width:1px;background:var(--mute);opacity:.45;pointer-events:none}
+.tipo{display:inline-block;font-size:13px;font-weight:800;padding:2px 9px;border-radius:99px;background:var(--mk);color:#fff;margin:0 6px 2px 0}
+.tipo.bom{background:var(--ok)}
+.onde{display:block;font-size:13px;color:var(--mute)}
+.mud{display:flex;flex-direction:column;gap:8px}
+.mud li{grid-template-columns:auto minmax(0,1fr)}
+.mud .ped{display:block;font-size:14px;color:var(--mute)}
+.hint{font-size:13px;color:var(--mute);margin:0}
+.side{display:flex;flex-direction:column;gap:14px}
+.status{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.status strong{margin-right:auto}
+.badge{font-size:14px;font-weight:800;padding:4px 10px;border-radius:99px;background:var(--line)}
+.badge.aprovado{background:var(--ok);color:#fff}.badge.alteracoes{background:var(--warn);color:#fff}
+h2{font-size:17px;margin:4px 0 0}
+ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}
+li.done{opacity:.55}li.done .txt{text-decoration:line-through}
+.tc{min-height:36px;padding:0 10px;font-variant-numeric:tabular-nums;color:var(--mk);white-space:nowrap}
+.txt{white-space:pre-wrap;overflow-wrap:anywhere;padding-top:6px}
+.acts{display:flex;gap:6px}.acts button{min-height:36px;padding:0 10px;font-size:13px}
+.empty{color:var(--mute);background:var(--panel);border:1px dashed var(--line);border-radius:12px;padding:16px}
+.msg{font-size:14px;color:var(--warn);margin:0}
+@media(prefers-reduced-motion:no-preference){.note{transition:border-color .2s,box-shadow .2s}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Revisão de vídeos</h1>
+  <select id="pick" aria-label="Vídeo"><option>Carregando…</option></select>
+</header>
+<main class="wrap">
+  <section class="stage">
+    <video id="v" controls playsinline preload="auto"></video>
+    <div class="rule" id="rule" role="slider" tabindex="0" aria-label="Arraste para rodar o vídeo" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><div class="prog" id="prog"></div><div class="cab" id="cab"></div><div class="bal" id="bal" aria-hidden="true">0:00.0</div></div>
+    <div class="fino"><button id="q1" aria-label="Um quadro para trás">‹</button>
+      <div class="jog" id="jog" role="slider" tabindex="0" aria-label="Ajuste fino, quadro a quadro" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></div>
+      <button id="q2" aria-label="Um quadro para a frente">›</button><button id="vel" aria-label="Velocidade do vídeo: 1x">1x</button></div>
+    <p class="take" id="take" aria-live="off"></p>
+    <p class="take"><a id="yt" hidden target="_blank" rel="noopener">Assistir em alta qualidade no YouTube</a></p>
+    <div class="ctrl">
+      <button id="play" class="main">▶ Play</button>
+      <button id="back" aria-label="Voltar 2 segundos">−2s</button>
+      <button id="fwd" aria-label="Avançar 2 segundos">+2s</button>
+      <span class="clock" id="clock">0:00.0</span>
+    </div>
+  </section>
+  <section class="side">
+    <div class="note" id="note">
+      <div class="at"><span id="atl">Comentário em</span> <b id="at">0:00.0</b>
+        <button id="m" aria-label="Meio segundo antes">−0,5s</button><button id="p" aria-label="Meio segundo depois">+0,5s</button></div>
+      <div class="chips" id="chips" role="group" aria-label="Tipo de alteração"></div>
+      <textarea id="txt" aria-label="Comentário" placeholder="Escreva se quiser explicar melhor…"></textarea>
+      <label class="geral"><input type="checkbox" id="geral"> Vale para o vídeo todo</label>
+      <div class="ctrl"><button id="save" class="main">Salvar comentário</button><button id="cont">Salvar e continuar ▶</button></div>
+      <p class="hint">Ao pausar, o tempo é marcado sozinho. Toque num botão e salve: escrever é opcional. Atalhos no computador: espaço toca/pausa, setas andam um quadro, Shift+setas andam 1 segundo, Ctrl+Enter salva.</p>
+      <p class="msg" id="msg" hidden></p>
+    </div>
+    <div class="mud" id="mud" hidden><h2>O que mudou nesta versão</h2><ol id="mudl"></ol></div>
+    <div class="status"><strong>Situação desta versão</strong><span class="badge" id="badge">Em revisão</span>
+      <button id="ok">Aprovar e finalizar</button><button id="chg" class="main">Enviar alterações</button></div>
+    <p class="hint" id="sendhint">Os dois botões avisam o Claude: com as alterações, ele já começa a nova versão.</p>
+    <h2 id="count">Comentários</h2>
+    <ol id="list"></ol>
+  </section>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const v = $('v'), list = $('list'), rule = $('rule'), txt = $('txt'), msg = $('msg');
+const TIPOS = [['trocar', 'Trocar take'], ['encurtar', 'Encurtar'], ['comecar', 'Começar depois'], ['transicao', 'Transição'], ['musica', 'Música'], ['gostei', 'Gostei, não mexer']];
+const nomeTipo = k => (TIPOS.find(x => x[0] === k) || [])[1] || '';
+let tipo = null;
+let videos = [], cur = null, db = null, items = [], at = 0, unsubC = null, unsubA = null, timer = null;
+const fmt = s => { s = Math.round(Math.max(0, s || 0) * 10) / 10; const m = Math.floor(s / 60); return m + ':' + (s % 60).toFixed(1).padStart(4, '0'); };
+const say = t => { msg.textContent = t; msg.hidden = !t; };
+
+function takeEm(t) { const l = (cur && cur.takes) || []; let r = null; l.forEach((x, i) => { if (t >= x.t - 0.02) r = { n: i + 1, nome: x.nome }; }); return r; }
+const textoTake = t => { const k = takeEm(t); return k ? `Take ${k.n}: ${k.nome}` : ''; };
+function setAt(t) { at = Math.max(0, Math.min(t, v.duration || t)); $('at').textContent = $('geral').checked ? 'vídeo todo' : fmt(at); $('take').textContent = textoTake(at); }
+function setTipo(k) { tipo = k; for (const b of $('chips').children) b.setAttribute('aria-pressed', String(b.dataset.k === k)); }
+function setGeral(on) { $('geral').checked = on; $('atl').textContent = on ? 'Comentário do' : 'Comentário em'; $('at').textContent = on ? 'vídeo todo' : fmt(at); $('m').hidden = $('p').hidden = on; }
+
+// Posição: a barra responde na hora e o vídeo busca sempre o ponto mais recente, sem fila.
+const FPS = 30, PX = 4;
+let alvo = null, arrasta = null, baixa = null, blob = '', mexeu = false, ultBusca = 0;
+const onde = () => alvo === null ? v.currentTime : alvo;
+function pinta(t) {
+  const d = v.duration || 0, x = d ? Math.min(100, t / d * 100) : 0, tx = fmt(t);
+  $('prog').style.width = $('cab').style.left = x + '%'; $('bal').style.left = `clamp(44px, ${x}%, calc(100% - 44px))`; $('bal').textContent = tx;
+  $('clock').textContent = tx + ' / ' + fmt(d);
+  const j = `calc(50% + ${-t * FPS * PX}px) 50%`; $('jog').style.backgroundPosition = j + ',' + j;
+  for (const e of [rule, $('jog')]) { e.setAttribute('aria-valuemax', d.toFixed(1)); e.setAttribute('aria-valuenow', t.toFixed(1)); e.setAttribute('aria-valuetext', tx); }
+}
+function ir(t) {
+  if (!v.duration) return;
+  t = Math.max(0, Math.min(t, v.duration - 0.05)); alvo = t; tenta = 0; setAt(t); pinta(t);
+  if (!v.seeking || performance.now() - ultBusca > 250) { ultBusca = performance.now(); v.currentTime = t; }
+}
+const quadro = n => { v.pause(); ir((Math.floor(onde() * FPS + 0.01) + n + 0.5) / FPS); };
+let tenta = 0;
+v.addEventListener('seeked', () => { if (alvo === null) return; if (Math.abs(v.currentTime - alvo) > 0.015 && tenta++ < 3) v.currentTime = alvo; else { alvo = null; tenta = 0; } });
+function anda() { if (!v.paused) alvo = null; if (alvo === null && !arrasta) { pinta(v.currentTime); if (!v.paused) $('take').textContent = textoTake(v.currentTime); } }
+(function laco() { anda(); requestAnimationFrame(laco); })();
+function arrastar(el, calc) {
+  el.addEventListener('pointerdown', e => {
+    if (!v.duration || arrasta || (e.pointerType === 'mouse' && e.button)) return;
+    mexeu = true; arrasta = { id: e.pointerId, x: e.clientX, t: onde() }; v.pause(); v.controls = false; rule.classList.add('pega');
+    try { el.setPointerCapture(e.pointerId); } catch (_) {}
+    ir(calc(e));
+  });
+  el.addEventListener('pointermove', e => { if (arrasta && arrasta.id === e.pointerId) ir(calc(e)); });
+  const solta = e => { if (!arrasta || arrasta.id !== e.pointerId) return; arrasta = null; v.controls = true; rule.classList.remove('pega'); $('note').classList.add('on'); };
+  for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(k, solta);
+}
+// Guarda o vídeo inteiro na memória para o arrasto não depender da internet.
+function carregar(url) {
+  if (baixa) baixa.abort(); if (blob) { URL.revokeObjectURL(blob); blob = ''; }
+  alvo = null; mexeu = false; v.src = url; const c = baixa = new AbortController();
+  fetch(url, { signal: c.signal }).then(r => r.ok ? r.blob() : null).then(b => {
+    if (!b || c !== baixa || mexeu || !v.paused || arrasta || v.seeking) return;
+    const t = v.currentTime, r = v.playbackRate; blob = URL.createObjectURL(new Blob([b], { type: 'video/mp4' })); v.src = blob;
+    v.addEventListener('loadedmetadata', () => { v.playbackRate = r; if (t > 0.05) ir(t); }, { once: true });
+  }).catch(() => {});
+}
+
+// Vídeo longo (show): os pedaços entram por trás num único vídeo, com uma linha do tempo só.
+let ms = null, sb = null, ind = null, msUrl = '', fila = [], pedindo = new Set();
+function pararContinuo() {
+  if (ms) { try { if (ms.readyState === 'open') ms.endOfStream(); } catch (_) {} }
+  ms = sb = ind = null; fila = []; pedindo = new Set();
+  if (msUrl) { URL.revokeObjectURL(msUrl); msUrl = ''; }
+}
+const baixar = u => fetch(u).then(r => { if (!r.ok) throw new Error('baixar'); return r.arrayBuffer(); });
+function tem(k, t) {
+  const p = ind.pedacos[k], b = sb.buffered, de = Math.max(p.t0, t - 19);
+  for (let r = 0; r < b.length; r++) if (b.start(r) <= de + 0.3 && b.end(r) >= p.t1 - 0.3) return true;
+  return false;
+}
+function bombear() {
+  if (!sb || sb.updating || !fila.length) return;
+  const j = fila.shift();
+  try { if (j.de !== undefined) sb.remove(j.de, j.ate); else sb.appendBuffer(j.buf); }
+  catch (e) {
+    // Memória do navegador cheia: tira o que já passou e tenta de novo daqui a pouco, sem laço.
+    if (j.buf) { fila.unshift(j); const t = onde(), b = sb.buffered; if (b.length && b.start(0) < t - 3) fila.unshift({ de: 0, ate: t - 3 }); setTimeout(bombear, 700); }
+  }
+}
+function limpar(t) {
+  const P = ind.pedacos, i = Math.max(0, P.findIndex(p => t < p.t1)), lo = t - 20, hi = P[Math.min(P.length - 1, i + 1)].t1, b = sb.buffered;
+  if (fila.some(j => j.de !== undefined)) return;
+  if (b.length && b.start(0) < lo - 1) fila.push({ de: 0, ate: lo });
+  if (b.length && b.end(b.length - 1) > hi + 1) fila.push({ de: hi, ate: ind.duracao + 1 });
+  bombear();
+}
+function precisa(t) {
+  if (!ind || !sb) return;
+  const P = ind.pedacos; let i = P.findIndex(p => t < p.t1); if (i < 0) i = P.length - 1;
+  limpar(t);
+  for (const k of [i, i + 1]) {
+    if (k >= P.length || pedindo.has(k) || tem(k, t)) continue;
+    pedindo.add(k); const m = ms;
+    baixar(P[k].url).then(buf => { if (m !== ms) return; fila.push({ buf }); bombear(); })
+      .catch(() => say('A internet falhou ao carregar o vídeo. Ele tenta de novo ao tocar.'))
+      .finally(() => { if (m === ms) setTimeout(() => pedindo.delete(k), 1500); });
+  }
+}
+function carregarContinuo(c) {
+  if (baixa) baixa.abort(); if (blob) { URL.revokeObjectURL(blob); blob = ''; }
+  pararContinuo(); alvo = null; mexeu = true;
+  const MS = window.ManagedMediaSource || window.MediaSource;
+  if (!MS) { say('Este navegador não toca o vídeo longo aqui. Use o link do YouTube abaixo do vídeo.'); return; }
+  ind = c; const m = ms = new MS(); v.disableRemotePlayback = true;
+  msUrl = URL.createObjectURL(m); v.src = msUrl;
+  m.addEventListener('sourceopen', async () => {
+    if (m !== ms || sb) return;
+    try {
+      sb = m.addSourceBuffer(c.mime); m.duration = c.duracao;
+      sb.addEventListener('updateend', bombear);
+      if ('onbufferedchange' in sb) sb.addEventListener('bufferedchange', () => precisa(onde()));
+      fila.push({ buf: await baixar(c.init) }); bombear(); precisa(0);
+    } catch (e) { say('Não deu para abrir o vídeo longo. Use o link do YouTube abaixo do vídeo.'); }
+  });
+}
+v.addEventListener('seeking', () => { if (ind) precisa(onde()); });
+v.addEventListener('timeupdate', () => { if (ind) precisa(v.currentTime); });
+v.addEventListener('waiting', () => { if (ind) precisa(onde()); });
+
+function drawPins() {
+  rule.querySelectorAll('.pin,.corte').forEach(p => p.remove());
+  const d = v.duration; if (!d) return;
+  for (const x of (cur && cur.takes) || []) if (x.t > 0) { const p = document.createElement('div'); p.className = 'corte'; p.style.left = (x.t / d * 100) + '%'; rule.appendChild(p); }
+  for (const c of items) { if (c.geral) continue; const p = document.createElement('div'); p.className = 'pin' + (c.feito ? ' done' : c.tipo === 'gostei' ? ' bom' : ''); p.style.left = (c.t / d * 100) + '%'; rule.appendChild(p); }
+}
+
+function renderList() {
+  $('count').textContent = items.length ? `Comentários (${items.length})` : 'Comentários';
+  list.replaceChildren();
+  if (!items.length) { const e = document.createElement('li'); e.className = 'empty'; e.style.display = 'block'; e.textContent = 'Nenhum comentário ainda nesta versão.'; list.appendChild(e); }
+  for (const c of items) {
+    const li = document.createElement('li'); if (c.feito) li.className = 'done';
+    const tc = document.createElement('button'); tc.className = 'tc'; tc.textContent = c.geral ? 'Geral' : fmt(c.t);
+    if (c.geral) tc.disabled = true; else tc.onclick = () => { v.pause(); ir(c.t); };
+    const tx = document.createElement('div'); tx.className = 'txt';
+    if (nomeTipo(c.tipo)) { const s = document.createElement('span'); s.className = 'tipo' + (c.tipo === 'gostei' ? ' bom' : ''); s.textContent = nomeTipo(c.tipo); tx.append(s); }
+    tx.append(c.texto || '');
+    if (!c.geral && textoTake(c.t)) { const s = document.createElement('span'); s.className = 'onde'; s.textContent = textoTake(c.t); tx.append(s); }
+    const a = document.createElement('div'); a.className = 'acts';
+    const f = document.createElement('button'); f.textContent = c.feito ? 'Reabrir' : 'Feito';
+    f.onclick = () => write(() => db.doc('comentarios/' + c.id).update({ feito: !c.feito }));
+    const x = document.createElement('button'); x.textContent = 'Apagar'; x.setAttribute('aria-label', 'Apagar comentário');
+    x.onclick = () => { if (x.dataset.sure) write(() => db.doc('comentarios/' + c.id).delete()); else { x.dataset.sure = 1; x.textContent = 'Confirmar'; setTimeout(() => { delete x.dataset.sure; x.textContent = 'Apagar'; }, 3000); } };
+    a.append(f, x); li.append(tc, tx, a); list.appendChild(li);
+  }
+  drawPins();
+}
+
+async function write(fn) {
+  if (!db) { say('Os comentários só salvam com você conectado à sua conta Claude.'); return false; }
+  try { await fn(); say(''); return true; }
+  catch (e) { say(e && e.code === 'quota_exceeded' ? 'Limite de comentários atingido. Apague os antigos.' : 'Não deu para salvar agora. Tente de novo.'); return false; }
+}
+
+async function save(andPlay) {
+  const t = txt.value.trim(), geral = $('geral').checked; if (!cur) return;
+  if (!t && !tipo) { say('Toque num dos botões ou escreva o que mudar.'); return; }
+  const ok = await write(() => db.collection('comentarios').add({ video: cur.id, t: Math.round(at * 100) / 100, texto: t, tipo: tipo || '', geral, take: geral ? '' : textoTake(at), criado: Date.now(), feito: false }));
+  if (ok) { txt.value = ''; setTipo(null); setGeral(false); $('note').classList.remove('on'); if (andPlay) v.play(); }
+}
+
+function subscribe() {
+  if (unsubC) unsubC(); if (unsubA) unsubA();
+  items = []; renderList(); setBadge(null);
+  if (!db || !cur) return;
+  clearTimeout(timer); timer = setTimeout(() => say('Os comentários ainda não carregaram. Verifique a conexão.'), 10000);
+  unsubC = db.collection('comentarios').where('video', '==', cur.id).onSnapshot(s => {
+    if (!s.metadata.fromCache) { clearTimeout(timer); say(''); }
+    items = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.geral ? 1 : 0) - (a.geral ? 1 : 0) || a.t - b.t || a.criado - b.criado);
+    renderList();
+  }, () => { clearTimeout(timer); say('Os comentários não puderam ser carregados.'); });
+  unsubA = db.doc('aprovacoes/' + cur.id).onSnapshot(d => setBadge(d.exists ? d.data().status : null), () => {});
+}
+
+function setBadge(s) {
+  const b = $('badge'); b.className = 'badge' + (s ? ' ' + s : '');
+  b.textContent = s === 'aprovado' ? 'Aprovado' : s === 'alteracoes' ? 'Alterações pedidas' : 'Em revisão';
+}
+
+function choose(id) {
+  cur = videos.find(x => x.id === id) || videos[videos.length - 1]; if (!cur) return;
+  $('pick').value = cur.id; setTipo(null);
+  v.style.aspectRatio = cur.continuo ? '16 / 9' : '';
+  const yt = $('yt'); yt.hidden = !/^https:\/\//.test(cur.youtube || ''); if (!yt.hidden) yt.href = cur.youtube;
+  if (cur.continuo) carregarContinuo(cur.continuo); else { pararContinuo(); carregar('videos/' + cur.arquivo); }
+  setAt(0); setGeral(false);
+  const ml = $('mudl'); ml.replaceChildren(); $('mud').hidden = !(cur.mudancas || []).length;
+  for (const x of cur.mudancas || []) {
+    const li = document.createElement('li'), b = document.createElement('button'), d = document.createElement('div'), q = document.createElement('span');
+    b.className = 'tc'; b.textContent = '▶ ' + fmt(x.t); b.setAttribute('aria-label', 'Ver a mudança em ' + fmt(x.t));
+    b.onclick = () => { ir(x.t - 1); v.play(); v.scrollIntoView({ block: 'nearest' }); };
+    d.className = 'txt'; d.textContent = x.feito; q.className = 'ped'; q.textContent = 'Você pediu: ' + x.pedido; d.append(q); li.append(b, d); ml.appendChild(li);
+  }
+  subscribe();
+}
+
+v.addEventListener('pause', () => { if (v.ended || v.seeking || arrasta) return; setAt(v.currentTime); if ($('geral').checked) setGeral(true); $('note').classList.add('on'); if (matchMedia('(pointer:fine)').matches) txt.focus({ preventScroll: true }); });
+v.addEventListener('play', () => { $('play').textContent = '❚❚ Pausar'; });
+v.addEventListener('pause', () => { $('play').textContent = '▶ Play'; });
+v.addEventListener('timeupdate', () => { if (v.paused) anda(); });
+v.addEventListener('play', () => { mexeu = true; alvo = null; tenta = 0; });
+v.addEventListener('seeking', () => { if (!blob) mexeu = mexeu || v.currentTime > 0.05; });
+v.addEventListener('loadedmetadata', () => { drawPins(); pinta(v.currentTime); });
+arrastar(rule, e => { const r = rule.getBoundingClientRect(); return (e.clientX - r.left) / r.width * v.duration; });
+arrastar($('jog'), e => arrasta.t - (e.clientX - arrasta.x) / PX / FPS);
+$('q1').onclick = () => quadro(-1);
+$('q2').onclick = () => quadro(1);
+$('vel').onclick = () => { const l = [1, 0.5, 0.25, 2], n = l[(l.indexOf(v.playbackRate) + 1) % l.length]; v.defaultPlaybackRate = v.playbackRate = n; const s = String(n).replace('.', ',') + 'x'; $('vel').textContent = s; $('vel').setAttribute('aria-label', 'Velocidade do vídeo: ' + s); };
+$('play').onclick = () => v.paused ? v.play() : v.pause();
+$('back').onclick = () => ir(onde() - 2);
+$('fwd').onclick = () => ir(onde() + 2);
+$('m').onclick = () => ir(at - 0.5);
+$('p').onclick = () => ir(at + 0.5);
+for (const [k, n] of TIPOS) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = n; b.setAttribute('aria-pressed', 'false'); if (k === 'gostei') b.className = 'bom';
+  b.onclick = () => { if (!v.paused) { v.pause(); setAt(v.currentTime); } setTipo(tipo === k ? null : k); say(''); }; $('chips').appendChild(b); }
+$('geral').onchange = e => setGeral(e.target.checked);
+$('save').onclick = () => save(false);
+$('cont').onclick = () => save(true);
+txt.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(false); } });
+// Pausa o vídeo assim que a pessoa toca, clica ou começa a digitar na caixa de comentário,
+// para o comentário ficar no ponto em que ela parou (mesmo se a caixa já estava com o cursor).
+const pausarParaComentar = () => { if (!v.paused) v.pause(); };
+['focus', 'pointerdown', 'mousedown', 'touchstart', 'beforeinput', 'keydown'].forEach(ev => txt.addEventListener(ev, pausarParaComentar, { passive: true }));
+// Quando o vídeo volta a tocar, tira o cursor da caixa; o próximo toque nela pausa de novo.
+v.addEventListener('play', () => { if (document.activeElement === txt) txt.blur(); });
+document.addEventListener('keydown', e => { if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.target !== txt && e.target !== v && !['SELECT', 'INPUT'].includes(e.target.tagName)) { e.preventDefault(); const s = e.key === 'ArrowLeft' ? -1 : 1; if (e.shiftKey) { v.pause(); ir(onde() + s); } else quadro(s); return; }
+  if (e.target === txt || ['SELECT', 'INPUT', 'BUTTON'].includes(e.target.tagName)) return; if (e.code === 'Space') { e.preventDefault(); v.paused ? v.play() : v.pause(); } });
+$('pick').onchange = e => choose(e.target.value);
+let cm = null;
+async function notify(btn, text) {
+  if (!cm) { say('Situação salva, mas não deu para avisar o Claude por aqui. Mande uma mensagem na conversa.'); return; }
+  btn.disabled = true; msg.style.color = ''; say('Enviando ao Claude…');
+  // Envia direto, sem consulta antes: a consulta só acontece se o envio falhar.
+  try {
+    const anchor = await cm.anchorFor(btn);
+    await cm.sendToClaude({ anchor, text: text.length > 3900 ? text.slice(0, 3900) + '…' : text });
+    btn.disabled = false; msg.style.color = 'var(--ok)'; say('Enviado ao Claude. A nova versão aparece aqui quando ficar pronta.');
+    setTimeout(() => { msg.style.color = ''; }, 8000);
+  } catch (e) {
+    btn.disabled = false; let can = 'off'; if (!(e && e.code === 'consent_required')) { try { can = await cm.canSendToClaude(); } catch (_) {} } say(e && e.code === 'consent_required' ? 'Para avisar o Claude, permita que a página comente por você e clique de novo.' : can === 'no_session' ? 'Situação salva. Nenhuma conversa do Claude está aberta para receber o aviso agora: mande "pode seguir" na conversa.' : 'Situação salva, mas o aviso ao Claude falhou. Tente de novo ou avise na conversa.');
+  }
+}
+$('ok').onclick = async () => {
+  if (!cur) return; const btn = $('ok');
+  if (db) db.doc('aprovacoes/' + cur.id).set({ status: 'aprovado', quando: Date.now() }).catch(() => say('Não deu para salvar a situação. O aviso ao Claude segue mesmo assim.'));
+  await notify(btn, `[Revisão de vídeos] APROVADO: ${cur.titulo} (id ${cur.id}). Pode finalizar a entrega em alta.`);
+};
+$('chg').onclick = async () => {
+  if (!cur) return; const btn = $('chg');
+  const abertos = items.filter(c => !c.feito && c.tipo !== 'gostei'), bons = items.filter(c => !c.feito && c.tipo === 'gostei');
+  if (!abertos.length) { say('Não há comentários em aberto nesta versão. Pause o vídeo e comente antes de enviar.'); return; }
+  if (db) db.doc('aprovacoes/' + cur.id).set({ status: 'alteracoes', quando: Date.now() }).catch(() => say('Não deu para salvar a situação. O aviso ao Claude segue mesmo assim.'));
+  const linha = c => `- ${c.geral ? 'VÍDEO TODO' : `${fmt(c.t)} (${c.t}s)${textoTake(c.t) ? ', ' + textoTake(c.t) : ''}`}: ${[nomeTipo(c.tipo), c.texto].filter(Boolean).join('. ')}`;
+  const linhas = abertos.map(linha).join('\n') + (bons.length ? '\nNÃO MEXER (ele gostou):\n' + bons.map(linha).join('\n') : '');
+  await notify(btn, `[Revisão de vídeos] ALTERAÇÕES PEDIDAS em ${cur.titulo} (id ${cur.id}). Pode começar a próxima versão e publicar aqui para aprovar.\n${linhas}`);
+};
+window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (cur && id && id !== cur.id) choose(id); });
+
+fetch('videos.json').then(r => r.json()).then(list => {
+  videos = list; const sel = $('pick'); sel.replaceChildren();
+  for (const x of [...videos].reverse()) { const o = document.createElement('option'); o.value = x.id; o.textContent = x.titulo; sel.appendChild(o); }
+  choose(null); // sempre abre na versão mais nova
+}).catch(() => say('Não achei a lista de vídeos.'));
+
+renderList();
+if (window.claude && claude.use) claude.use('comments').then(c => { cm = c; }, () => {});
+if (window.claude && claude.use) claude.use('db').then(d => { db = d; if (!db) say('Os comentários só salvam com você conectado à sua conta Claude.'); subscribe(); });
+else say('Os comentários só funcionam abrindo esta página pelo Claude.');
+}
+</script>
+</body>
+</html>
