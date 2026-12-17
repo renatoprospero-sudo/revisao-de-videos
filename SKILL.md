@@ -15,13 +15,16 @@ Painel de revisão e aprovação de vídeos feito como artefato do Claude. A pes
 - **Comentário no tempo exato:** ao pausar, o tempo fica marcado sozinho, e tocar na caixa de texto também pausa. Botões rápidos: Trocar take, Encurtar, Começar depois, Transição, Música e "Gostei, não mexer". Escrever é opcional. Há ainda a opção "Vale para o vídeo todo" e os botões −0,5 s e +0,5 s.
 - **Marcas na régua:** coral para pedido, verde para "gostei", cinza para feito. Riscos finos mostram os cortes entre takes.
 - **Nome do take atual** embaixo do vídeo. Cada comentário guarda em qual take foi feito.
+- **Pular por take:** botões "⏮ Take" e "Take ⏭" ao lado do −2s e do +2s. Cada toque pausa no começo do take anterior ou do seguinte, já marcando o comentário ali. Só aparecem quando o vídeo tem `takes`.
 - **"O que mudou nesta versão":** lista o que foi pedido e o que foi feito, com botão para ir ao ponto.
 - **Lista de comentários** com Feito/Reabrir e Apagar (pede confirmação).
 - **Situação da versão** (Em revisão, Alterações pedidas, Aprovado) e dois botões:
   - **Enviar alterações:** manda ao Claude, numa mensagem só, todos os comentários abertos, com tempo e take, e também os "não mexer".
   - **Aprovar e finalizar:** avisa o Claude que pode entregar em alta.
 - **Vídeo longo sem partes visíveis:** os pedaços entram por trás e a linha do tempo é uma só. Embaixo do vídeo pode ir um link do YouTube em alta.
+- **No computador, é só digitar:** qualquer letra, número ou sinal pausa o vídeo e já entra na caixa de comentário.
 - **Atalhos no computador:** espaço toca e pausa, as setas andam um quadro, Shift+setas andam 1 segundo e Ctrl+Enter salva.
+- **Controles antes do play:** os botões funcionam mesmo antes de a pessoa dar play no vídeo. No iPhone, o primeiro toque já pede o carregamento; enquanto o vídeo abre, aparece "Carregando o vídeo…" e os toques são guardados e somados.
 - O vídeo é guardado na memória do navegador, para o arrasto não depender da internet.
 - Tema claro ou escuro, conforme o aparelho.
 
@@ -64,7 +67,7 @@ Painel de revisão e aprovação de vídeos feito como artefato do Claude. A pes
    ```
    O id termina em `-vN`, `-corteN` ou `-amostraN`; é por esse final que o programa sabe que `nome-v2` substitui `nome-v1`.
 3. No item novo do `videos.json`, acrescente se tiver:
-   - `takes`: `[{"t": 0, "nome": "chegada"}, ...]`, o início de cada take em segundos;
+   - `takes`: `[{"t": 0, "nome": "chegada"}, ...]`, o início de cada take em segundos. Sempre objetos com `t` e `nome`, nunca listas como `[0, "chegada"]`;
    - `mudancas`: `[{"t": 3.3, "pedido": "...", "feito": "..."}]`;
    - `youtube`: link do vídeo em alta.
 4. Antes de publicar, chame `list_files` no painel. Depois publique com `publish_files`:

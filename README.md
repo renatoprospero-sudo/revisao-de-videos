@@ -6,7 +6,8 @@ O cliente ou o editor-chefe assiste no celular, pausa, marca o que mudar no segu
 
 ## O que tem
 
-- Player com régua de arrastar, ajuste quadro a quadro e velocidade 0,25x a 2x.
+- Player com régua de arrastar, ajuste quadro a quadro, pular por take e velocidade 0,25x a 2x.
+- No computador, é só digitar: o vídeo pausa e o texto já entra no comentário.
 - Comentários com tempo e take, botões rápidos (Trocar take, Encurtar, Música, "Gostei, não mexer"...).
 - Lista "O que mudou nesta versão" com o pedido e o que foi feito.
 - Situação da versão e aviso direto ao Claude na conversa.

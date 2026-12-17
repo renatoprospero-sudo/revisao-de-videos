@@ -102,6 +102,8 @@ li.done{opacity:.55}li.done .txt{text-decoration:line-through}
       <button id="play" class="main">▶ Play</button>
       <button id="back" aria-label="Voltar 2 segundos">−2s</button>
       <button id="fwd" aria-label="Avançar 2 segundos">+2s</button>
+      <button id="tk1" aria-label="Take anterior" hidden>⏮ Take</button>
+      <button id="tk2" aria-label="Próximo take" hidden>Take ⏭</button>
       <span class="clock" id="clock">0:00.0</span>
     </div>
   </section>
@@ -113,7 +115,7 @@ li.done{opacity:.55}li.done .txt{text-decoration:line-through}
       <textarea id="txt" aria-label="Comentário" placeholder="Escreva se quiser explicar melhor…"></textarea>
       <label class="geral"><input type="checkbox" id="geral"> Vale para o vídeo todo</label>
       <div class="ctrl"><button id="save" class="main">Salvar comentário</button><button id="cont">Salvar e continuar ▶</button></div>
-      <p class="hint">Ao pausar, o tempo é marcado sozinho. Toque num botão e salve: escrever é opcional. Atalhos no computador: espaço toca/pausa, setas andam um quadro, Shift+setas andam 1 segundo, Ctrl+Enter salva.</p>
+      <p class="hint">Ao pausar, o tempo é marcado sozinho. Toque num botão e salve: escrever é opcional. No computador, é só começar a digitar: o vídeo para e o texto já entra no comentário. Atalhos: espaço toca/pausa, setas andam um quadro, Shift+setas andam 1 segundo, Ctrl+Enter salva.</p>
       <p class="msg" id="msg" hidden></p>
     </div>
     <div class="mud" id="mud" hidden><h2>O que mudou nesta versão</h2><ol id="mudl"></ol></div>
@@ -143,8 +145,9 @@ function setGeral(on) { $('geral').checked = on; $('atl').textContent = on ? 'Co
 
 // Posição: a barra responde na hora e o vídeo busca sempre o ponto mais recente, sem fila.
 const FPS = 30, PX = 4;
-let alvo = null, arrasta = null, baixa = null, blob = '', mexeu = false, ultBusca = 0;
-const onde = () => alvo === null ? v.currentTime : alvo;
+let alvo = null, arrasta = null, baixa = null, blob = '', mexeu = false, ultBusca = 0, pend = null;
+const carregando = () => say('Carregando o vídeo… o botão vale assim que ele abrir.');
+const onde = () => pend !== null && !v.duration ? pend : alvo === null || !Number.isFinite(alvo) ? v.currentTime : alvo;
 function pinta(t) {
   const d = v.duration || 0, x = d ? Math.min(100, t / d * 100) : 0, tx = fmt(t);
   $('prog').style.width = $('cab').style.left = x + '%'; $('bal').style.left = `clamp(44px, ${x}%, calc(100% - 44px))`; $('bal').textContent = tx;
@@ -152,8 +155,14 @@ function pinta(t) {
   const j = `calc(50% + ${-t * FPS * PX}px) 50%`; $('jog').style.backgroundPosition = j + ',' + j;
   for (const e of [rule, $('jog')]) { e.setAttribute('aria-valuemax', d.toFixed(1)); e.setAttribute('aria-valuenow', t.toFixed(1)); e.setAttribute('aria-valuetext', tx); }
 }
-function ir(t) {
-  if (!v.duration) return;
+// No iPhone o vídeo só começa a carregar depois de um toque da pessoa: o primeiro botão usado já pede o carregamento.
+let pediuCarga = false;
+function acordar() { if (v.readyState === 0 && !pediuCarga) { pediuCarga = true; try { v.preload = 'auto'; v.load(); } catch (_) {} } }
+function ir(t, sistema) {
+  if (!Number.isFinite(t)) return;
+  if (!sistema) mexeu = true; // a pessoa já está usando: não troca o vídeo por baixo dela
+  // Vídeo ainda carregando: guarda o pedido e cumpre assim que ele abrir, em vez de ignorar o clique.
+  if (!v.duration) { pend = Math.max(0, t); setAt(pend); carregando(); acordar(); return; }
   t = Math.max(0, Math.min(t, v.duration - 0.05)); alvo = t; tenta = 0; setAt(t); pinta(t);
   if (!v.seeking || performance.now() - ultBusca > 250) { ultBusca = performance.now(); v.currentTime = t; }
 }
@@ -164,7 +173,8 @@ function anda() { if (!v.paused) alvo = null; if (alvo === null && !arrasta) { p
 (function laco() { anda(); requestAnimationFrame(laco); })();
 function arrastar(el, calc) {
   el.addEventListener('pointerdown', e => {
-    if (!v.duration || arrasta || (e.pointerType === 'mouse' && e.button)) return;
+    if (!v.duration) { if (!arrasta) { carregando(); acordar(); } return; }
+    if (arrasta || (e.pointerType === 'mouse' && e.button)) return;
     mexeu = true; arrasta = { id: e.pointerId, x: e.clientX, t: onde() }; v.pause(); v.controls = false; rule.classList.add('pega');
     try { el.setPointerCapture(e.pointerId); } catch (_) {}
     ir(calc(e));
@@ -176,11 +186,12 @@ function arrastar(el, calc) {
 // Guarda o vídeo inteiro na memória para o arrasto não depender da internet.
 function carregar(url) {
   if (baixa) baixa.abort(); if (blob) { URL.revokeObjectURL(blob); blob = ''; }
-  alvo = null; mexeu = false; v.src = url; const c = baixa = new AbortController();
+  alvo = null; pend = null; mexeu = false; pediuCarga = false; v.src = url; pinta(0);
+  if (msg.textContent.startsWith('Carregando o vídeo')) say(''); const c = baixa = new AbortController();
   fetch(url, { signal: c.signal }).then(r => r.ok ? r.blob() : null).then(b => {
     if (!b || c !== baixa || mexeu || !v.paused || arrasta || v.seeking) return;
-    const t = v.currentTime, r = v.playbackRate; blob = URL.createObjectURL(new Blob([b], { type: 'video/mp4' })); v.src = blob;
-    v.addEventListener('loadedmetadata', () => { v.playbackRate = r; if (t > 0.05) ir(t); }, { once: true });
+    const t = v.currentTime, r = v.playbackRate; blob = URL.createObjectURL(new Blob([b], { type: 'video/mp4' })); pediuCarga = false; v.src = blob;
+    v.addEventListener('loadedmetadata', () => { v.playbackRate = r; if (t > 0.05 && pend === null && !mexeu) ir(t, true); }, { once: true });
   }).catch(() => {});
 }
 
@@ -248,6 +259,7 @@ v.addEventListener('waiting', () => { if (ind) precisa(onde()); });
 
 function drawPins() {
   rule.querySelectorAll('.pin,.corte').forEach(p => p.remove());
+  $('tk1').hidden = $('tk2').hidden = !((cur && cur.takes) || []).length;
   const d = v.duration; if (!d) return;
   for (const x of (cur && cur.takes) || []) if (x.t > 0) { const p = document.createElement('div'); p.className = 'corte'; p.style.left = (x.t / d * 100) + '%'; rule.appendChild(p); }
   for (const c of items) { if (c.geral) continue; const p = document.createElement('div'); p.className = 'pin' + (c.feito ? ' done' : c.tipo === 'gostei' ? ' bom' : ''); p.style.left = (c.t / d * 100) + '%'; rule.appendChild(p); }
@@ -294,7 +306,7 @@ function subscribe() {
   if (!db || !cur) return;
   clearTimeout(timer); timer = setTimeout(() => say('Os comentários ainda não carregaram. Verifique a conexão.'), 10000);
   unsubC = db.collection('comentarios').where('video', '==', cur.id).onSnapshot(s => {
-    if (!s.metadata.fromCache) { clearTimeout(timer); say(''); }
+    if (!s.metadata.fromCache) { clearTimeout(timer); if (msg.textContent.startsWith('Os comentários ainda não')) say(''); }
     items = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.geral ? 1 : 0) - (a.geral ? 1 : 0) || a.t - b.t || a.criado - b.criado);
     renderList();
   }, () => { clearTimeout(timer); say('Os comentários não puderam ser carregados.'); });
@@ -329,15 +341,23 @@ v.addEventListener('pause', () => { $('play').textContent = '▶ Play'; });
 v.addEventListener('timeupdate', () => { if (v.paused) anda(); });
 v.addEventListener('play', () => { mexeu = true; alvo = null; tenta = 0; });
 v.addEventListener('seeking', () => { if (!blob) mexeu = mexeu || v.currentTime > 0.05; });
-v.addEventListener('loadedmetadata', () => { drawPins(); pinta(v.currentTime); });
+v.addEventListener('loadedmetadata', () => { drawPins(); pinta(v.currentTime); if (pend !== null) { const p = pend; pend = null; say(''); ir(p); } });
 arrastar(rule, e => { const r = rule.getBoundingClientRect(); return (e.clientX - r.left) / r.width * v.duration; });
 arrastar($('jog'), e => arrasta.t - (e.clientX - arrasta.x) / PX / FPS);
 $('q1').onclick = () => quadro(-1);
 $('q2').onclick = () => quadro(1);
 $('vel').onclick = () => { const l = [1, 0.5, 0.25, 2], n = l[(l.indexOf(v.playbackRate) + 1) % l.length]; v.defaultPlaybackRate = v.playbackRate = n; const s = String(n).replace('.', ',') + 'x'; $('vel').textContent = s; $('vel').setAttribute('aria-label', 'Velocidade do vídeo: ' + s); };
-$('play').onclick = () => v.paused ? v.play() : v.pause();
+$('play').onclick = () => { if (v.paused) { mexeu = true; v.play().catch(() => {}); } else v.pause(); };
 $('back').onclick = () => ir(onde() - 2);
 $('fwd').onclick = () => ir(onde() + 2);
+function pulaTake(n) {
+  const l = ((cur && cur.takes) || []).map(x => Number(Array.isArray(x) ? x[0] : x.t)).filter(Number.isFinite); if (!l.length) return;
+  v.pause(); const t = onde(); let i = -1; l.forEach((x, k) => { if (t >= x - 0.02) i = k; });
+  if (n < 0 && i >= 0 && t - l[i] > 0.6) n = 0;
+  const j = Math.max(0, Math.min(l.length - 1, i + n)); ir(l[j] + 0.05); $('note').classList.add('on');
+}
+$('tk1').onclick = () => pulaTake(-1);
+$('tk2').onclick = () => pulaTake(1);
 $('m').onclick = () => ir(at - 0.5);
 $('p').onclick = () => ir(at + 0.5);
 for (const [k, n] of TIPOS) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = n; b.setAttribute('aria-pressed', 'false'); if (k === 'gostei') b.className = 'bom';
@@ -353,6 +373,11 @@ const pausarParaComentar = () => { if (!v.paused) v.pause(); };
 // Quando o vídeo volta a tocar, tira o cursor da caixa; o próximo toque nela pausa de novo.
 v.addEventListener('play', () => { if (document.activeElement === txt) txt.blur(); });
 document.addEventListener('keydown', e => { if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.target !== txt && e.target !== v && !['SELECT', 'INPUT'].includes(e.target.tagName)) { e.preventDefault(); const s = e.key === 'ArrowLeft' ? -1 : 1; if (e.shiftKey) { v.pause(); ir(onde() + s); } else quadro(s); return; }
+  // Qualquer letra, número ou sinal digitado fora da caixa: para o vídeo e já escreve no comentário.
+  if (e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey && e.target !== txt && !['SELECT', 'TEXTAREA'].includes(e.target.tagName) && !(e.target.tagName === 'INPUT' && e.target.type !== 'checkbox')) {
+    e.preventDefault(); if (!v.paused) v.pause(); if (alvo === null) setAt(v.currentTime); $('note').classList.add('on');
+    txt.focus({ preventScroll: true }); txt.setRangeText(e.key, txt.selectionStart, txt.selectionEnd, 'end'); return;
+  }
   if (e.target === txt || ['SELECT', 'INPUT', 'BUTTON'].includes(e.target.tagName)) return; if (e.code === 'Space') { e.preventDefault(); v.paused ? v.play() : v.pause(); } });
 $('pick').onchange = e => choose(e.target.value);
 let cm = null;
